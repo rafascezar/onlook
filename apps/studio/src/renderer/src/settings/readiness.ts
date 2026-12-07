@@ -69,7 +69,7 @@ export function readinessByHarness(
   codex: CodexSetupStatus,
   claudeDetail?: ClaudeSetupDetail,
 ): Record<HarnessId, Readiness> {
-  return { claude: claudeReadiness(claude, claudeDetail), codex: codexReadiness(codex) };
+  return { claude: claudeReadiness(claude, claudeDetail), codex: codexReadiness(codex), gemini: 'ready' };
 }
 
 export function offersSetUp(readiness: Readiness): boolean {

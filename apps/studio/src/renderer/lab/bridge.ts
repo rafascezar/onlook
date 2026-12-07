@@ -41,6 +41,7 @@ const agentStateListeners = new Set<Parameters<StudioBridge['onAgentState']>[0]>
 const LAB_SETTINGS_DEFAULTS: SettingsDefaults = {
   claude: { models: [] },
   codex: { models: [] },
+  gemini: { models: [] },
 };
 
 const noop = (): void => {};

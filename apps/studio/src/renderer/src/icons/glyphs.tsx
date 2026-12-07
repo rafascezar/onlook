@@ -212,11 +212,14 @@ export const OpenCodeMarkIcon = glyph(IconOpencode, 'OpenCodeMarkIcon');
 
 /** The mark for the runtime this session runs. Each arm returns a module-level glyph, so slot props do not see a new component per render. Absence reads as Claude, matching `SessionState.harnessId`. */
 export function modelMarkIcon(harnessId: HarnessId | undefined): IconType {
-  return harnessId === 'codex' ? OpenAiMarkIcon : ClaudeMarkIcon;
+  if (harnessId === 'codex') return OpenAiMarkIcon;
+  if (harnessId === 'gemini') return GeminiMarkIcon;
+  return ClaudeMarkIcon;
 }
 
 /** "Other AI providers": a generic glyph the design names directly (`IconAiTokens`), not a brand mark. */
 export const AiProvidersIcon = glyph(IconAiTokens, 'AiProvidersIcon');
+export const GeminiMarkIcon = AiProvidersIcon;
 
 /** The import-source row's second tile. The design's `IconFileSparkle`. */
 export const BlankProjectIcon = glyph(IconFileSparkle, 'BlankProjectIcon');

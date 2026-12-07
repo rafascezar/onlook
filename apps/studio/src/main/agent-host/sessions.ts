@@ -134,6 +134,7 @@ export function forgetProjectSessions(cwd: string): void {
   removedProjects.add(canonicalPath(cwd));
   forgetSession(cwd, 'claude');
   forgetSession(cwd, 'appserver');
+  forgetSession(cwd, 'gemini');
 }
 
 export function storedClaudeSession(cwd: string): string | undefined {

@@ -23,6 +23,14 @@ export function modelLabel(modelId: string): string {
       .map((word) => word.charAt(0).toUpperCase() + word.slice(1));
     return ['GPT', gpt[1], ...suffix].join(' ');
   }
+  const gemini = id.match(/^gemini-(\d+(?:\.\d+)?)((?:-[a-z0-9]+)*)$/);
+  if (gemini) {
+    const suffix = (gemini[2] ?? '')
+      .split('-')
+      .filter(Boolean)
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1));
+    return ['Gemini', gemini[1], ...suffix].join(' ');
+  }
   for (const alias of MODEL_ALIASES) {
     const match = id.match(new RegExp(`(?:^|-)${alias}(?:-|$)(.*)`));
     if (!match) continue;
@@ -72,9 +80,9 @@ export function findModelChoice(
   );
 }
 
-export type HarnessId = 'claude' | 'codex';
+export type HarnessId = 'claude' | 'codex' | 'gemini';
 
-export const HARNESS_IDS = ['claude', 'codex'] as const satisfies readonly HarnessId[];
+export const HARNESS_IDS = ['claude', 'codex', 'gemini'] as const satisfies readonly HarnessId[];
 
 export function isHarnessId(value: unknown): value is HarnessId {
   return HARNESS_IDS.some((id) => id === value);

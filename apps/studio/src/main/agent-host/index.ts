@@ -216,6 +216,7 @@ import { IdleProcesses } from './idle-process.js';
 import { invalidateImageGc } from '../images/gc-epoch.js';
 import { liveCanvasImageIds } from '../canvas/index.js';
 import { codexRoot, createAppServerSession, selectedHarness } from './appserver/index.js';
+import { createGeminiSession } from './gemini/index.js';
 import { bindProjectHarness, onlyClaudeRuns, prefetchProjectHarness, projectHarness } from './project-harness.js';
 import { hasAgentAnswer } from './transcript-protocol.js';
 import { hasUserMessage } from './user-message.js';
@@ -1437,10 +1438,15 @@ export class AgentHost {
     // Before the choice, so a Project from before the Harness field reads its history off this thread (ONL-3441).
     await prefetchProjectHarness(cwd);
     const harness = storedHarness(projectHarness(cwd));
-    await checkWslTools(cwd, ['git', 'node', harness === 'appserver' ? 'codex' : 'claude']);
+    await checkWslTools(cwd, ['git', 'node', harness === 'appserver' ? 'codex' : harness === 'gemini' ? 'gemini' : 'claude']);
 
     // A resume restores the conversation into the model only; the transcript is ours (ONL-1913).
-    const plan = harness === 'appserver' ? ({ kind: 'appserver' } as const) : await planSession(cwd);
+    const plan =
+      harness === 'appserver'
+        ? ({ kind: 'appserver' } as const)
+        : harness === 'gemini'
+          ? ({ kind: 'gemini' } as const)
+          : await planSession(cwd);
     await holdStartForProof(cwd);
     // The tab may have closed while this planned (ONL-2264).
     if (!this.isWanted(cwd)) return;
@@ -1828,6 +1834,46 @@ export class AgentHost {
       return;
     }
 
+    if (plan.kind === 'gemini') {
+      const restoredGemini = await restoredTranscript(cwd, 'gemini');
+      if (!this.isWanted(cwd)) return;
+
+      const gemini = createGeminiSession({
+        cwd,
+        ...(model === undefined ? {} : { model }),
+        ...(restoredGemini.length > 0 ? { restoredEvents: restoredGemini } : {}),
+        workspace: names,
+        ...starter,
+        onEvent,
+        onState: emitState,
+        onConnection: emitConnection,
+        onTurnEnded: (summary) => {
+          recordAgentTurnEnded(geminiRef, summary);
+          recordAgentTurnSeen(geminiRef, cwd, summary);
+          recordSetupStepsEnded(geminiRef, summary, gemini.events);
+        },
+        onTurnStarted: (turnId, origin) => recordAgentTurnStarted(geminiRef, { turnId, origin }),
+        onTurnStalled: (turnId, silentMs) => recordAgentTurnStalled(geminiRef, { turnId, silentMs }),
+        onEnded: (end) => {
+          recordAgentSessionEnded(geminiRef, end);
+        },
+        onError: (code, apiErrorStatus) => {
+          recordAgentError(geminiRef, { code, apiErrorStatus });
+        },
+      });
+      const geminiRef: AgentSessionRef = {
+        repoIdentity: workspace.repoIdentity,
+        sessionId: gemini.id,
+        harness,
+      };
+      recordAgentSessionStarted(geminiRef, {
+        ...(model === undefined ? {} : { model }),
+        isAuthenticated: null,
+      });
+      adopt(gemini);
+      return;
+    }
+
     const session = new AgentSession({
       cwd,
       model,
@@ -2117,6 +2163,7 @@ export async function sessionResumable(cwd: string): Promise<boolean> {
   await prefetchProjectHarness(cwd);
   const harness = storedHarness(projectHarness(cwd));
   if (harness === 'appserver') return storedAppServerThread(cwd) !== undefined;
+  if (harness === 'gemini') return false;
   const plan = await planSession(cwd);
   return plan.kind === 'resume';
 }
