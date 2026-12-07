@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { defineConfig, externalizeDepsPlugin, type UserConfig } from 'electron-vite';
 import { studioReact } from './build/react.js';
@@ -168,6 +169,7 @@ function studioConfig(options: StudioConfigOptions, env: Record<string, string |
     },
   },
   renderer: {
+    cacheDir: resolve(tmpdir(), 'onlook-vite-cache'),
     define: {
       'import.meta.env.RENDERER_VITE_ONLOOK_CLOUD': JSON.stringify(String(cloud)),
       'import.meta.env.RENDERER_VITE_TELEMETRY': JSON.stringify(String(telemetry)),
