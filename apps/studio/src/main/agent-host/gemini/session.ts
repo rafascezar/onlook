@@ -71,6 +71,7 @@ function approvalModeFor(mode: PermissionMode): 'default' | 'auto_edit' | 'yolo'
 }
 
 const GEMINI_MODELS: readonly ModelChoice[] = [
+  { value: 'auto', displayName: 'Gemini Auto' },
   { value: 'gemini-2.5-pro', displayName: 'Gemini 2.5 Pro' },
   { value: 'gemini-2.5-flash', displayName: 'Gemini 2.5 Flash' },
   { value: 'gemini-2.5-flash-lite', displayName: 'Gemini 2.5 Flash Lite' },
@@ -151,14 +152,14 @@ export class GeminiSession implements AgentBackend {
     this.log.push({
       type: 'session.started',
       cwd: this.cwd,
-      model: this.model ?? 'gemini-2.5-pro',
+      model: this.model ?? 'auto',
       permissionMode: this.permissionMode,
       harnessId: 'gemini',
     });
     this.log.push({
       type: 'session.settings',
       models: [...GEMINI_MODELS],
-      model: this.model ?? 'gemini-2.5-pro',
+      model: this.model ?? 'auto',
     });
     this.publishState();
     void this.checkCliAvailability();
@@ -238,10 +239,9 @@ export class GeminiSession implements AgentBackend {
       'stream-json',
       '--approval-mode',
       approvalModeFor(this.permissionMode),
-      ...(this.model ? ['-m', this.model] : []),
+      ...(this.model && this.model !== 'auto' ? ['-m', this.model] : []),
       ...(this.geminiSessionId ? ['-r', this.geminiSessionId] : []),
-      '-p',
-      '',
+      '--prompt= ',
     ];
 
     logger.info('spawning gemini cli', { cwd: this.cwd, resume: Boolean(this.geminiSessionId), model: this.model });
