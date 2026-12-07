@@ -19,6 +19,8 @@ import { log } from '../../log/index.js';
 import type { AgentBackend, BackendState, ModelPick } from '../backend.js';
 import { EventLog, type SessionEndSummary, type TurnSummary } from '../event-log.js';
 import { sessionBriefingContext } from '../briefing-context.js';
+import type { StudioToolSinks } from '../studio-tools.js';
+import { GeminiMcpBridge } from './mcp-bridge.js';
 import { GEMINI_PRESENTATION } from './presentation.js';
 
 const logger = log('agent-host');
@@ -37,6 +39,7 @@ export interface GeminiSessionOptions {
   readonly restoredEvents?: readonly StudioEvent[];
   readonly workspace?: WelcomeProject;
   readonly starter?: StarterBriefing;
+  readonly tools?: StudioToolSinks;
 }
 
 interface GeminiStreamEvent {
@@ -85,6 +88,8 @@ export class GeminiSession implements AgentBackend {
   private readonly opts: GeminiSessionOptions;
   private readonly log: EventLog;
   private readonly startedAt = Date.now();
+  private readonly mcpBridge?: GeminiMcpBridge;
+  private mcpReady?: Promise<string | undefined>;
 
   private model?: string;
   private permissionMode: PermissionMode = 'auto';
@@ -102,6 +107,9 @@ export class GeminiSession implements AgentBackend {
     this.cwd = options.cwd;
     this.model = options.model;
     this.workspace = options.workspace;
+    if (options.tools !== undefined) {
+      this.mcpBridge = new GeminiMcpBridge(this.id, options.tools);
+    }
     this.log = new EventLog({
       sessionId: this.id,
       cwd: options.cwd,
@@ -162,6 +170,12 @@ export class GeminiSession implements AgentBackend {
       model: this.model ?? 'auto',
     });
     this.publishState();
+    if (this.mcpBridge !== undefined) {
+      this.mcpReady = this.mcpBridge.start().catch((err) => {
+        logger.warn('gemini mcp bridge failed to start', { error: err instanceof Error ? err.message : String(err) });
+        return undefined;
+      });
+    }
     void this.checkCliAvailability();
   }
 
@@ -229,11 +243,14 @@ export class GeminiSession implements AgentBackend {
     this.openTools.clear();
     this.publishState();
 
-    this.runTurn(fullPrompt);
+    void this.runTurn(fullPrompt);
     return true;
   }
 
-  private runTurn(fullPrompt: string): void {
+  private async runTurn(fullPrompt: string): Promise<void> {
+    const mcpSettingsPath = await this.mcpReady;
+    if (this.closed) return;
+
     const args = [
       '--output-format',
       'stream-json',
@@ -244,11 +261,15 @@ export class GeminiSession implements AgentBackend {
       '--prompt= ',
     ];
 
-    logger.info('spawning gemini cli', { cwd: this.cwd, resume: Boolean(this.geminiSessionId), model: this.model });
+    logger.info('spawning gemini cli', { cwd: this.cwd, resume: Boolean(this.geminiSessionId), model: this.model, mcp: Boolean(mcpSettingsPath) });
 
     const child = spawn('gemini', args, {
       cwd: this.cwd,
       shell: process.platform === 'win32',
+      env: {
+        ...process.env,
+        ...(mcpSettingsPath === undefined ? {} : { GEMINI_CLI_SYSTEM_SETTINGS_PATH: mcpSettingsPath }),
+      },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     this.child = child;
@@ -426,6 +447,7 @@ export class GeminiSession implements AgentBackend {
     if (this.closed) return;
     this.closed = true;
     await this.interrupt();
+    this.mcpBridge?.close();
     this.opts.onEnded?.({
       reason: 'completed',
       durationMs: Date.now() - this.startedAt,

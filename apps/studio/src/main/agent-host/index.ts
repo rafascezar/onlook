@@ -1844,6 +1844,7 @@ export class AgentHost {
         ...(restoredGemini.length > 0 ? { restoredEvents: restoredGemini } : {}),
         workspace: names,
         ...starter,
+        tools: studioSinks,
         onEvent,
         onState: emitState,
         onConnection: emitConnection,
