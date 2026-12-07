@@ -4,7 +4,7 @@ import { Button, type ButtonProps } from '@astryxdesign/core/Button';
 import { Icon, type IconType } from '@astryxdesign/core/Icon';
 import { Submenu } from '../menu/Submenu.jsx';
 import { MENU_ITEM_STYLE, MenuHeading, MenuRow } from '../menu/composerMenuRow.js';
-import { t } from '@studio/i18n';
+import { t, type StringKey } from '@studio/i18n';
 import { MENU_PANEL } from '../menu/surface.js';
 import { usePopoverMenu } from '../menu/usePopoverMenu.js';
 import type { ComposerModelRow } from './composerControls.js';
@@ -13,6 +13,12 @@ import { PermissionRow } from './PermissionRow.js';
 import { modelMarkIcon } from '../icons/glyphs.js';
 
 const POPOUT_ITEM_STYLE = { minWidth: 110 } as const;
+
+const AGENT_NAME_KEYS: Record<HarnessId, StringKey> = {
+  claude: 'agent.name.claude',
+  codex: 'agent.name.codex',
+  gemini: 'agent.name.gemini',
+};
 
 export interface ComposerAgentAction {
   harness: HarnessId;
@@ -31,6 +37,7 @@ export function ModelEffortMenu({
   buttonStyle,
   permission,
   agentAction,
+  agentActions,
 }: {
   icon: IconType;
   label: string;
@@ -41,8 +48,10 @@ export function ModelEffortMenu({
   buttonStyle?: ButtonProps['style'];
   permission?: ComposerPermissionControl;
   agentAction?: ComposerAgentAction;
+  agentActions?: readonly ComposerAgentAction[];
 }): React.JSX.Element {
   const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const switchActions = agentActions ?? (agentAction === undefined ? [] : [agentAction]);
 
   const menu = usePopoverMenu({ hasSubmenus: true });
 
@@ -60,7 +69,7 @@ export function ModelEffortMenu({
         label={label}
         size="sm"
         variant="ghost"
-        isDisabled={isDisabled && (permission === undefined || permission.rows.length === 0) && agentAction === undefined}
+        isDisabled={isDisabled && (permission === undefined || permission.rows.length === 0) && switchActions.length === 0}
         style={buttonStyle}
         // `inherit` rides the button's ink, so the glyph brightens with the label on hover.
         icon={<Icon icon={icon} color="inherit" style={{ width: size, height: size, flexShrink: 0 }} />}
@@ -126,23 +135,26 @@ export function ModelEffortMenu({
               </Submenu>
             );
           })}
-          {agentAction === undefined ? null : (
+          {switchActions.length === 0 ? null : (
             <div role="group" style={modelRows.length > 0 ? { borderBlockStart: 'var(--border-width) solid var(--color-border)', marginBlockStart: 'var(--spacing-1)', paddingBlockStart: 'var(--spacing-1)' } : undefined}>
-              <MenuRow
-                label={t(agentAction.ready ? 'chat.error.useOther' : 'chat.error.setUpOther', { other: t(agentAction.harness === 'codex' ? 'agent.name.codex' : 'agent.name.claude') })}
-                {...(agentAction.ready ? { description: t('chat.composer.agent.consequence') } : {})}
-                icon={modelMarkIcon(agentAction.harness)}
-                style={{ ...MENU_ITEM_STYLE, cursor: agentAction.isDisabled ? 'default' : 'pointer' }}
-                isSelected={false}
-                isDisabled={agentAction.isDisabled}
-                testId="chat-switch-agent"
-                value={agentAction.harness}
-                onClick={() => {
-                  if (agentAction.isDisabled) return;
-                  closeAll();
-                  agentAction.onClick();
-                }}
-              />
+              {switchActions.map((action) => (
+                <MenuRow
+                  key={action.harness}
+                  label={t(action.ready ? 'chat.error.useOther' : 'chat.error.setUpOther', { other: t(AGENT_NAME_KEYS[action.harness]) })}
+                  {...(action.ready ? { description: t('chat.composer.agent.consequence') } : {})}
+                  icon={modelMarkIcon(action.harness)}
+                  style={{ ...MENU_ITEM_STYLE, cursor: action.isDisabled ? 'default' : 'pointer' }}
+                  isSelected={false}
+                  isDisabled={action.isDisabled}
+                  testId="chat-switch-agent"
+                  value={action.harness}
+                  onClick={() => {
+                    if (action.isDisabled) return;
+                    closeAll();
+                    action.onClick();
+                  }}
+                />
+              ))}
             </div>
           )}
           {permission?.label === undefined ? null : <PermissionRow control={permission} />}

@@ -123,6 +123,7 @@ export function modelMenuFooter({ harness, controls, ...menu }: {
   controls: Pick<ComposerControls, 'combinedLabel' | 'modelRows' | 'isDisabled'>;
   permission?: ComposerPermissionControl | undefined;
   agentAction?: ComposerAgentAction;
+  agentActions?: readonly ComposerAgentAction[];
 }): ReactNode {
   return (
     // `styles.css` finds the Astryx slot wrapper by this class; its `min-width: auto` pushed the send button out (ONL-1872).

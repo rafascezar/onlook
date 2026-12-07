@@ -21,7 +21,7 @@ import { useConnectorsMenuMaxHeight } from './connectors/useConnectorsMenuMaxHei
 import { ChatComposerDrawer, type ChatComposerInputHandle } from '@astryxdesign/core/Chat';
 import { useToast } from '@astryxdesign/core/Toast';
 import { ChatPanel, isComposerConnected, isOfferingNextTasks, placeNextTasks, isSignInShaped, signInPlacement, type ChatStrings, type ComposerFacts, type ComposerSlots, type ComposerStatus, type ConnectionRemedy, type NextTaskPick, type ToolFrameLinks } from '@studio/chat-ui';
-import { askedSetupFailure, isInPlaceWorkspace, notificationInvitationAsks, frameLinkMarkdown, parseFrameLink, parseTabLink, latestSetupTurnSteps, resendOfLastPrompt, retriesAsSetupAsk, setupTurnCards, type SetupStepsLive, type EffortLevel, type ResumeMethod, type HarnessId, type ModelRefusal, type QuestionAnswers, type RetryPrompt } from '@studio/events';
+import { HARNESS_IDS, askedSetupFailure, isInPlaceWorkspace, notificationInvitationAsks, frameLinkMarkdown, parseFrameLink, parseTabLink, latestSetupTurnSteps, resendOfLastPrompt, retriesAsSetupAsk, setupTurnCards, type SetupStepsLive, type EffortLevel, type ResumeMethod, type HarnessId, type ModelRefusal, type QuestionAnswers, type RetryPrompt } from '@studio/events';
 import { useLatestRef } from '../useLatestRef.js';
 import { failedSetupLineKey, narrationFor, usePaintedCreateState } from '../create/projectCreate.js';
 import { hasLiveEntry, useServerStore } from '../server/store.js';
@@ -527,7 +527,7 @@ export function ChatRegion(): React.JSX.Element {
   const newChatRefusal =
     refusal === 'busy' ? t('chat.header.newBusy') : refusal === 'empty' ? t('chat.header.newEmpty') : undefined;
 
-  const agent = harnessId === 'codex' ? t('agent.name.codex') : t('agent.name.claude');
+  const agent = harnessId === 'codex' ? t('agent.name.codex') : harnessId === 'gemini' ? t('agent.name.gemini') : t('agent.name.claude');
   const limitClock = chat.limitClock;
   useEffect(() => model.watchLimits(session.state.limits ?? []), [model, session.state.limits, limitClock]);
   useEffect(() => {
@@ -687,7 +687,15 @@ export function ChatRegion(): React.JSX.Element {
         harness: harnessId,
         controls,
         permission: hasConnectors ? permissionControl : undefined,
-        agentAction: { harness: otherHarness, ready: otherReady, isDisabled: isAgentSwitchBusy || isAgentSwitching, onClick: () => onSwitchAgent(otherHarness, otherReady, undefined, true) },
+        agentActions: HARNESS_IDS.filter((h) => h !== harnessId).map((h) => {
+          const ready = h === 'gemini' ? true : h === 'codex' ? isCodexConnected(setupCodex) : isClaudeConnected(setupClaude);
+          return {
+            harness: h,
+            ready,
+            isDisabled: isAgentSwitchBusy || isAgentSwitching,
+            onClick: () => onSwitchAgent(h, ready, undefined, true),
+          };
+        }),
       }),
       actions: (
         <HStack gap={0.5} vAlign="center" style={COMPOSER_ACTIONS_ANCHOR}>

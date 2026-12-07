@@ -12,6 +12,7 @@ import type {
   SessionErrorCode,
   StudioEvent,
   WelcomeProject,
+  ModelChoice,
 } from '@studio/events';
 import { briefing, type StarterBriefing } from '../../../instructions/context.js';
 import { log } from '../../log/index.js';
@@ -68,6 +69,12 @@ function approvalModeFor(mode: PermissionMode): 'default' | 'auto_edit' | 'yolo'
       return 'yolo';
   }
 }
+
+const GEMINI_MODELS: readonly ModelChoice[] = [
+  { value: 'gemini-2.5-pro', displayName: 'Gemini 2.5 Pro' },
+  { value: 'gemini-2.5-flash', displayName: 'Gemini 2.5 Flash' },
+  { value: 'gemini-2.5-flash-lite', displayName: 'Gemini 2.5 Flash Lite' },
+];
 
 export class GeminiSession implements AgentBackend {
   readonly id = randomUUID();
@@ -144,9 +151,14 @@ export class GeminiSession implements AgentBackend {
     this.log.push({
       type: 'session.started',
       cwd: this.cwd,
-      model: this.model ?? 'gemini',
+      model: this.model ?? 'gemini-2.5-pro',
       permissionMode: this.permissionMode,
       harnessId: 'gemini',
+    });
+    this.log.push({
+      type: 'session.settings',
+      models: [...GEMINI_MODELS],
+      model: this.model ?? 'gemini-2.5-pro',
     });
     this.publishState();
     void this.checkCliAvailability();
